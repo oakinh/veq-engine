@@ -51,4 +51,12 @@ inline Table buildVariableCardinalityOccupationTable(std::size_t size, std::size
 
     return table;
 }
+
+inline std::vector<veq::ColumnView> getTableCols(const veq::Table& table) {
+    return {
+        { veq::ColumnView{ table.id.data() },
+            veq::ColumnView{ table.age.data() },
+            veq::ColumnView{ table.occupation_id.data() } }
+    };
+}
 } // namespace veq::bench

@@ -47,6 +47,7 @@ add_executable(veq_bench
         projection_bench.cpp
         scan_bench.cpp
         count_aggregation_bench.cpp
+        hash_join_bench.cpp
 )
 
 target_link_libraries(veq_bench
