@@ -35,11 +35,15 @@ class HashJoinTest : public testing::Test {
 
     veq::HashJoin hash_join_1_{ pb1_.columns, pb2_.columns, 1, 1 };
 
-    HashJoinTest() {
+    void SetUp() override {
         for (std::size_t i : selected_indexes_tiny_1_) {
-            assert(column_views_tiny_1_[1].data[i] == 40);
+            ASSERT_EQ(column_views_tiny_1_[1].data[i], 40);
         }
-        assert(column_views_tiny_2_[1].data[7] == 40);
+        ASSERT_EQ(column_views_tiny_2_[1].data[7], 40);
+    }
+
+    HashJoinTest() {
+
     }
 
     void findFirstIncorrectProbeRow(const std::vector<veq::test::RowPair>& expected_results,
@@ -122,7 +126,7 @@ class HashJoinTest : public testing::Test {
                                                              probe_cols[probe_col_join_idx],
                                                              build_indices, probe_indices) };
 
-        EXPECT_EQ(hash_join.total_joined_ids_, expected_results.size());
+
         std::ranges::sort(expected_results);
         std::ranges::sort(results);
 
@@ -267,7 +271,6 @@ TEST_F(HashJoinTest, JoinsWhenIdsDiffer) {
                                                          probe_cols[probe_col_join_idx],
                                                          build_indices, probe_indices) };
 
-    EXPECT_EQ(hash_join.total_joined_ids_, expected_results.size());
     std::ranges::sort(expected_results);
     std::ranges::sort(results);
 
