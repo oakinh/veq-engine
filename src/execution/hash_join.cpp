@@ -58,9 +58,6 @@ bool HashJoin::probe(std::span<const std::size_t> probe_selection) {
                     global_build_idx, global_probe_idx
                 }; // { build_side, probe_side };
                 ++output_buffer_idx;
-#ifndef NDEBUG
-                ++total_joined_ids_;
-#endif
             }
         }
     }
