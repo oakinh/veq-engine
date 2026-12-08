@@ -47,7 +47,6 @@ class HashJoin {
 
 #ifndef NDEBUG
     std::size_t getHashTableRecordIdCount();
-    std::size_t total_joined_ids_{};
 #endif
 
   private:
