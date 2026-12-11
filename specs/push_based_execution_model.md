@@ -39,7 +39,9 @@ class Source {
 public:
     void initializeSourceContext(SourceContext& context) = 0;
     OperatorResult fetchData() = 0;
-private:
+    std::span<ColumnView> getColumnViews() const = 0;
+protected:
+    std::size_t last_scanned_idx;
     std::array<std::span<std::uint64_t>, MAX_COL_COUNT> column_views;
     std::size_t column_views_size;
 };
@@ -101,5 +103,39 @@ public:
     void finalize() = 0;
 protected:
     bool finalized { false };
+};
+```
+
+## Pipeline
+```c++
+class Pipeline {
+    Pipeline(std::vector<)
+    
+    /* Fundamentally the loop is something like:
+     * while (true) {
+     *      while (!has_more_output.empty()) {
+     *          call .execute on first stack element
+     *      }
+     *      if (scan.fetchData() != HAS_MORE_OUTPUT) break;
+     *      
+     *      Loop through operators, we move to next op if result is NEED_MORE_INPUT
+     *      We add to stack if result is HAS_MORE_OUTPUT
+     *      We break the loop and move to drain the pipeline if one returns FINISHED
+     *      
+     *      if we get through all operators, then we call sink.consume and repeat
+     * }
+     * End of pipeline, we call sink.finalize(). Then maybe we store the results in a buffer for another pipeline to use or something
+     * We'd probably want to std::move from the sink's own buffer rather than copy it
+     * 
+     * 
+     * 
+     */ 
+    
+private:
+    Source source;
+    std::vector<Operator> operators;
+    Sink sink;
+    
+    std::stack<Operator> has_more_output;
 };
 ```
