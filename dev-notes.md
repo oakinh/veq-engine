@@ -13,3 +13,9 @@
 - 100% pass filter
 ### Pipeline
 - Large table
+
+# DB 7.2 Execution Model Engineering Log
+- What did I originally assume?
+- What problem exposed a flaw in that assumption?
+- How did I resolve it?
+- What trade-offs did my solution introduce?

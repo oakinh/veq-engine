@@ -37,8 +37,9 @@ For now, must just work with `Scan`
 ```c++
 class Source {
 public:
-    void initializeSourceContext(SourceContext& context) = 0;
-    OperatorResult fetchData() = 0;
+    // Used to save the information that doesn't change call-to-call
+    void initializeSourceContext(SourceContext& context) = 0; 
+    OperatorResult fetchData() = 0; // Does the actual scanning
     std::span<ColumnView> getColumnViews() const = 0;
 protected:
     std::size_t last_scanned_idx;
@@ -58,7 +59,7 @@ Must work for things like HashJoin::probe, Filter, Projection
 ```c++
 class Operator {
 public:
-    Operator(ExecutionContext& context) = 0;
+    Operator(ExecutionContext& context) = 0; // TODO: look into initializing context in constructor call vs separate method
     OperatorResult execute(const Batch& batch) = 0;
     
     SelectionView getSelectionView() const;
@@ -107,22 +108,30 @@ protected:
 ```
 
 ## Pipeline
+Every pipeline consists of:
+- 1 Source, 
+- 0 or more Operators
+- 1 Sink
 ```c++
 class Pipeline {
-    Pipeline(std::vector<)
-    
+    Pipeline(Source source, std::vector<Operator> operators, Sink sink);
     /* Fundamentally the loop is something like:
+     * bool resume { true };
      * while (true) {
-     *      while (!has_more_output.empty()) {
-     *          call .execute on first stack element
-     *      }
-     *      if (scan.fetchData() != HAS_MORE_OUTPUT) break;
+ *          
+     *      if (has_more_output.empty() && scan.fetchData() != HAS_MORE_OUTPUT) resume = false;
      *      
-     *      Loop through operators, we move to next op if result is NEED_MORE_INPUT
-     *      We add to stack if result is HAS_MORE_OUTPUT
+     *      for loop over operators
+     *      i initialized to has_more_output.top() OR if empty, 0
+     *    
+     *          call .execute on first stack element
+     *          pop stack element if res != HAS_MORE_OUTPUT
+     *          
+     *          We add to stack if result is HAS_MORE_OUTPUT
+     *      
      *      We break the loop and move to drain the pipeline if one returns FINISHED
      *      
-     *      if we get through all operators, then we call sink.consume and repeat
+     *      sink.consume()
      * }
      * End of pipeline, we call sink.finalize(). Then maybe we store the results in a buffer for another pipeline to use or something
      * We'd probably want to std::move from the sink's own buffer rather than copy it
@@ -136,6 +145,18 @@ private:
     std::vector<Operator> operators;
     Sink sink;
     
-    std::stack<Operator> has_more_output;
+    std::stack<std::size_t> has_more_output; // Dictates the operators idx we initialize the loop to
+};
+```
+
+Meta pipeline should understand dependencies between pipelines. We'll use a DAG represented  by an adjacency list
+```c++
+class MetaPipeline {
+public:
+    MetaPipeline(std::vector<Pipeline> pipelines, std::vector<std::vector<std::size_t>> adj);
+    void runPipeline();
+private:
+    std::vector<Pipeline> pipelines_;
+    std::vector<std::vector<std::size_t>> adj_;
 };
 ```
