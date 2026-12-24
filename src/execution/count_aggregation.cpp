@@ -1,62 +1,64 @@
 #include <veq/execution/count_aggregation.hpp>
 #include <veq/storage/table/table.hpp>
 
+#include <stdexcept>
 #include <cassert>
 #include <functional>
 #include <iostream>
+#include <ranges>
 
 namespace veq {
 // CountAggregation
 // Public member functions
 
-void CountAggregation::consume(const SelectedBatch& batch, std::size_t key_column_idx) {
-    const auto& [columns, selection, size] = batch;
-
-    assert(size <= selection.size());
-    // Reminder: selection holds global indexes into columns
-    for (std::size_t i{}; i < size; ++i) {
-        auto column_idx{ selection[i] };
-
-        assert(key_column_idx < columns.size() && "key_column_idx not in bounds");
-        const auto& key_column_view{ columns[key_column_idx] };
-
-        hash_table_.insert(key_column_view.data[column_idx]);
-    }
-}
-
-void CountAggregation::consume(const ColumnBatch& batch, std::size_t key_column_idx) {
-    auto [columns, start_row, size]{ batch };
-    for (std::size_t i{ start_row }; i < size + start_row; ++i) {
-        const auto& key_column_view{ batch.columns[key_column_idx] };
-        hash_table_.insert(key_column_view.data[i]);
-    }
-}
-
-void CountAggregation::reset() {
-    hash_table_.reset();
-    result_.keys_.clear();
-    result_.counts_.clear();
-}
-
-void CountAggregation::finalize() {
-    const auto& buckets{ hash_table_.getBuckets() };
-    std::size_t occupied_count{ hash_table_.getOccupiedCount() };
-
-    result_.keys_.resize(occupied_count);
-    result_.counts_.resize(occupied_count);
-
-    std::size_t result_idx{};
-    for (std::size_t i{}; i < buckets.size(); ++i) {
-        const auto& bucket{ buckets[i] };
-        if (bucket.occupied_) {
-            result_.keys_[result_idx] = bucket.key_;
-            result_.counts_[result_idx] = bucket.count_;
-            ++result_idx;
-        }
-    }
-    assert(result_.keys_.size() == result_.counts_.size());
-    assert(result_.keys_.size() == occupied_count);
-}
+// void CountAggregation::consume(const SelectedBatch& batch, std::size_t key_column_idx) {
+//     const auto& [columns, selection, size] = batch;
+//
+//     assert(size <= selection.size());
+//     // Reminder: selection holds global indexes into columns
+//     for (std::size_t i{}; i < size; ++i) {
+//         auto column_idx{ selection[i] };
+//
+//         assert(key_column_idx < columns.size() && "key_column_idx not in bounds");
+//         const auto& key_column_view{ columns[key_column_idx] };
+//
+//         hash_table_.insert(key_column_view.data[column_idx]);
+//     }
+// }
+//
+// void CountAggregation::consume(const ColumnBatch& batch, std::size_t key_column_idx) {
+//     auto [columns, start_row, size]{ batch };
+//     for (std::size_t i{ start_row }; i < size + start_row; ++i) {
+//         const auto& key_column_view{ batch.columns[key_column_idx] };
+//         hash_table_.insert(key_column_view.data[i]);
+//     }
+// }
+//
+// void CountAggregation::reset() {
+//     hash_table_.reset();
+//     result_.keys_.clear();
+//     result_.counts_.clear();
+// }
+//
+// void CountAggregation::finalize() {
+//     const auto& buckets{ hash_table_.getBuckets() };
+//     std::size_t occupied_count{ hash_table_.getOccupiedCount() };
+//
+//     result_.keys_.resize(occupied_count);
+//     result_.counts_.resize(occupied_count);
+//
+//     std::size_t result_idx{};
+//     for (std::size_t i{}; i < buckets.size(); ++i) {
+//         const auto& bucket{ buckets[i] };
+//         if (bucket.occupied_) {
+//             result_.keys_[result_idx] = bucket.key_;
+//             result_.counts_[result_idx] = bucket.count_;
+//             ++result_idx;
+//         }
+//     }
+//     assert(result_.keys_.size() == result_.counts_.size());
+//     assert(result_.keys_.size() == occupied_count);
+// }
 
 // CountHashTable
 // Public member functions
@@ -146,5 +148,40 @@ bool CountHashTable::exceedsLoadFactor() const {
 std::size_t CountHashTable::hashKey(Key key, std::size_t bucket_size) {
     assert(bucket_size > 0 && "Attempted to divide by zero");
     return (std::hash<Key>{}(key) % bucket_size);
+}
+
+void CountAggregation::consume(const Batch& input) {
+    const auto [col_views, selection] = input;
+
+    auto operating_selection { selection.value_or(std::views::iota(std::size_t{0}, std::size_t{col_views[0].size()})) };
+    for (std::size_t i{}; i < operating_selection.size(); ++i) {
+        auto column_idx{ selection[i] };
+
+        assert(key_column_idx_ < col_views.size() && "key_column_idx not in bounds");
+        const auto key_column_view{ col_views[key_column_idx_] };
+
+        hash_table_.insert(key_column_view[column_idx]);
+    }
+}
+
+void CountAggregation::finalize() {
+    finalized = true;
+    const auto& buckets{ hash_table_.getBuckets() };
+    std::size_t occupied_count{ hash_table_.getOccupiedCount() };
+
+    result_.keys_.resize(occupied_count);
+    result_.counts_.resize(occupied_count);
+
+    std::size_t result_idx{};
+    for (std::size_t i{}; i < buckets.size(); ++i) {
+        const auto& bucket{ buckets[i] };
+        if (bucket.occupied_) {
+            result_.keys_[result_idx] = bucket.key_;
+            result_.counts_[result_idx] = bucket.count_;
+            ++result_idx;
+        }
+    }
+    assert(result_.keys_.size() == result_.counts_.size());
+    assert(result_.keys_.size() == occupied_count);
 }
 } // namespace veq

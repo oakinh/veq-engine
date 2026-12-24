@@ -3,9 +3,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <vector>
+#include <stdexcept>
 
-#include <veq/storage/batch.hpp>
 #include <veq/storage/column.hpp>
+#include <veq/execution/interfaces/sink.hpp>
+
 
 namespace veq {
 class CountHashTable {
@@ -50,22 +52,47 @@ struct CountAggregationResult {
     Column counts_;
 };
 
-class CountAggregation {
-  public:
-    // TODO: Reconsider this interface. Look into modifying the view, or...
-    // ...holding the target column in a buffer like we do for filter and projection
-    void consume(const SelectedBatch& batch, std::size_t key_column_idx);
-    void consume(const ColumnBatch& batch, std::size_t key_column_idx);
+class CountAggregation : public Sink {
+public:
+    explicit CountAggregation(std::size_t key_column_idx)
+        : Sink(),
+        key_column_idx_{ key_column_idx } {}
 
-    void finalize();
-    const CountAggregationResult& result() const {
+    void consume(const Batch& input) override;
+    void finalize() override;
+
+    const CountAggregationResult& getResult() {
+        if (!finalized) throw new std::logic_error("Cannot retrieve results before finalize() has been called");
         return result_;
     }
 
-    void reset();
+private:
+    bool finalized { false }; // For checking correct interface usage, results shouldn't be accessed until finalize is called
+    std::size_t key_column_idx_ {};
 
-  private:
-    CountHashTable hash_table_{};
-    CountAggregationResult result_{};
+    std::vector<std::size_t> output_selection_ {};
+    std::vector<std::span<std::uint64_t>> output_column_views_ {};
+
+    CountAggregationResult result_ {};
+    CountHashTable hash_table_ {};
 };
+
+// class CountAggregation {
+//   public:
+//     // TODO: Reconsider this interface. Look into modifying the view, or...
+//     // ...holding the target column in a buffer like we do for filter and projection
+//     void consume(const SelectedBatch& batch, std::size_t key_column_idx);
+//     void consume(const ColumnBatch& batch, std::size_t key_column_idx);
+//
+//     void finalize();
+//     const CountAggregationResult& result() const {
+//         return result_;
+//     }
+//
+//     void reset();
+//
+//   private:
+//     CountHashTable hash_table_{};
+//     CountAggregationResult result_{};
+// };
 } // namespace veq
