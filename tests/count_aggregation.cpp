@@ -30,7 +30,8 @@ class CountAggregationTest : public testing::Test {
                              .size = selected_indexes.size() };
 
     veq::Scan scan_{ t0_ };
-    veq::ColumnBatch cb0_{ scan_.nextBatch() };
+    scan_.fetchData();
+    auto cb0_ = scan_.getColumnViews();;
 
     veq::CountAggregation aggregation{};
 };

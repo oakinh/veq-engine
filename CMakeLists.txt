@@ -74,6 +74,10 @@ target_sources(veq
         include/veq/execution/count_aggregation.hpp
         include/veq/execution/projection.hpp
         include/veq/execution/hash_join.hpp
+        include/veq/execution/interfaces/source.hpp
+        include/veq/execution/interfaces/sink.hpp
+        include/veq/execution/interfaces/operator.hpp
+        include/veq/execution/shared_types.hpp
 )
 
 # ------------------------------------------------------------------------------

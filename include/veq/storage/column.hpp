@@ -6,8 +6,8 @@
 
 namespace veq {
 using Column = std::vector<std::uint64_t>;
-struct ColumnView {
-    const std::uint64_t* data;
-};
-using ColumnViews = std::vector<ColumnView>;
+// struct ColumnView {
+//     const std::uint64_t* data;
+// };
+// using ColumnViews = std::vector<ColumnView>;
 } // namespace veq

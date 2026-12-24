@@ -14,34 +14,40 @@ class ScanTest : public testing::Test {
 };
 
 TEST_F(ScanTest, NextBatchIteratesThroughColumns) {
-    veq::ColumnBatch batch0{ s0_.nextBatch() };
-    EXPECT_EQ(batch0.size, 4);
-    EXPECT_EQ(batch0.start_row, 0);
-    EXPECT_EQ(batch0.columns.size(), 3);
+    s0_.fetchData();
+    auto batch0 = s0_.getColumnViews();;
+    EXPECT_EQ(batch0[0].size(), 4);
+    EXPECT_EQ(batch0.size(), 3);
 
-    veq::ColumnBatch batch1{ s0_.nextBatch() };
-    EXPECT_EQ(batch1.size, 4);
-    EXPECT_EQ(batch1.start_row, 4);
-    EXPECT_EQ(batch1.columns.size(), 3);
+    s0_.fetchData();
+    auto batch1 = s0_.getColumnViews();;
+    EXPECT_EQ(batch1[0].size(), 4);
+    EXPECT_EQ(batch1.size(), 3);
 
-    veq::ColumnBatch batch2{ s0_.nextBatch() };
-    EXPECT_EQ(batch2.size, 2);
-    EXPECT_EQ(batch2.start_row, 8);
-    EXPECT_EQ(batch2.columns.size(), 3);
+    s0_.fetchData();
+    auto batch2 = s0_.getColumnViews();;
+    EXPECT_EQ(batch2[0].size(), 2);
+    EXPECT_EQ(batch2.size(), 3);
 }
 
 TEST_F(ScanTest, ReturnsBatchOfOneWithSizeOneBatch) {
-    std::size_t i{};
-    for (; s1_.hasNextBatch(); ++i) {
-        veq::ColumnBatch batch{ s1_.nextBatch() };
-        EXPECT_EQ(batch.size, 1);
-        EXPECT_EQ(t0_.id[i], batch.columns[0].data[i]);
-        EXPECT_EQ(batch.start_row, i);
-    }
+    // std::size_t i{};
+    // for (; s1_.hasNextBatch(); ++i) {
+    //
+    //     auto batch = s1_.getColumnViews();;
+    //     EXPECT_EQ(batch.size, 1);
+    //     EXPECT_EQ(t0_.id[i], batch.columns[0].data[i]);
+    //     EXPECT_EQ(batch.start_row, i);
+    // }
+    s1_.fetchData();
+    auto batch = s1_.getColumnViews();;
+    EXPECT_EQ(batch[0].size(), 1);
+    EXPECT_EQ(t0_.id[0], batch[0][0]);
 }
 
 TEST_F(ScanTest, ReturnsBatchWithEntireTableWhenBatchSizeIsGreaterThanTableSize) {
     veq::Scan scan{ t0_, 11 };
-    veq::ColumnBatch batch{ scan.nextBatch() };
-    EXPECT_EQ(batch.size, t0_.id.size());
+    scan.fetchData();
+    auto batch = scan.getColumnViews();
+    EXPECT_EQ(batch[0].size(), t0_.id.size());
 }

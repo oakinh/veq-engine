@@ -102,8 +102,12 @@ public:
     
     void consume(const Batch& input) = 0;
     void finalize() = 0;
+    
 protected:
-    bool finalized { false };
+    bool finalized { false }; // For checking correct interface usage, results shouldn't be accessed until finalize is called
+    
+    std::vector<std::size_t> selection_;
+    std::vector<std::span<std::uint64_t>> column_views_;
 };
 ```
 
@@ -154,9 +158,10 @@ Meta pipeline should understand dependencies between pipelines. We'll use a DAG 
 class MetaPipeline {
 public:
     MetaPipeline(std::vector<Pipeline> pipelines, std::vector<std::vector<std::size_t>> adj);
-    void runPipeline();
+    void runPipeline(); // TODO: Should just 
 private:
+    using Pipeline_Idx = std::size_t;
     std::vector<Pipeline> pipelines_;
-    std::vector<std::vector<std::size_t>> adj_;
+    std::vector<std::vector<Pipeline_Idx>> adj_;
 };
 ```
