@@ -165,3 +165,7 @@ private:
     std::vector<std::vector<Pipeline_Idx>> adj_;
 };
 ```
+
+## TODOs
+1. Design a safety mechanism with OperatorResult::HAS_MORE_OUTPUT
+    - It should detect when it is incorrectly given more input after returning this

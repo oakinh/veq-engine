@@ -1,8 +1,7 @@
 #pragma once
 
-#include <cassert>
-#include <veq/storage/batch.hpp>
-#include <veq/storage/column.hpp>
+#include <ranges>
+#include <veq/execution/interfaces/operator.hpp>
 
 namespace veq {
 template<typename Compare>
@@ -11,34 +10,30 @@ struct FilterOperation {
     std::uint64_t value{};
 };
 
-class Filter {
-  public:
-    Filter() = default;
+    template <typename Compare>
+class Filter final : public Operator{
+public:
+    Filter(FilterOperation<Compare> filter_op, std::size_t target_col_idx)
+        : filter_op_{ filter_op },
+        target_col_idx_{ target_col_idx } {}
 
-    template<typename Compare>
-    SelectedBatch apply(const ColumnBatch& batch, const ColumnView target_column,
-                        const FilterOperation<Compare> operation) {
-        const auto& [compare, value] = operation;
-        const auto& [columns, start_row, size] = batch;
+    OperatorResult execute(const Batch& batch) override {
+        const auto& [compare, value] = filter_op_;
+        const auto& [column_views, selection] = batch;
+        std::size_t batch_size { column_views[0].size() };
 
-        std::size_t i{};
-        const std::size_t end_row{ size + start_row };
-        for (std::size_t row_idx{ start_row }; row_idx < end_row; ++row_idx) {
-            if (compare(target_column.data[row_idx], value)) {
-                assert(size <= MAX_BATCH_SIZE);
-                // selection stores global table indexes
-                selection_[i] = row_idx;
-                ++i; // Only increment if data is selected
+        std::size_t output_idx {};
+        for (std::size_t i : selection.value_or(std::views::iota(std::size_t{0}, std::size_t{batch_size}))) {
+            if (compare(column_views[target_col_idx_], value)) {
+                output_selection_[output_idx] = i;
+                ++output_idx;
             }
         }
 
-        return { .columns = batch.columns,
-                 .selection = std::span<const std::size_t>{ selection_.data(), i },
-                 .size = i };
+        return OperatorResult::NEED_MORE_INPUT;
     }
-
-  private:
-    // Buffer, list of indexes
-    std::array<std::size_t, MAX_BATCH_SIZE> selection_{};
+private:
+    FilterOperation<Compare> filter_op_;
+    std::size_t target_col_idx_ {};
 };
 } // namespace veq

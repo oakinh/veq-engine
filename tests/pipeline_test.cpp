@@ -18,36 +18,59 @@ class PipelineTest : public testing::Test {
     veq::Projection p0_{};
     veq::CountAggregation ca0_{};
     const veq::FilterOperation<std::greater<>> filter_op0_{ std::greater<>{}, 30 };
-    veq::ColumnView filter_target_column0_{ t0_.age.data() };
-    std::vector<veq::ColumnView> column_views_{ veq::ColumnView{ t0_.id.data() },
-                                                veq::ColumnView{ t0_.age.data() },
-                                                veq::ColumnView{ t0_.occupation_id.data() } };
+    veq::ColumnView filter_target_column0_{ t0_.age };
+    std::vector<veq::ColumnView> column_views_{
+        veq::ColumnView{ t0_.id },
+        veq::ColumnView{ t0_.age },
+        veq::ColumnView{ t0_.occupation_id }
+    };
 };
 
 // These are for testing the entire pipeline of operators together, not just in isolation
 
 TEST_F(PipelineTest, PerformsNoCopies) {
-    auto verifyPointerEquality = [](const std::span<const veq::ColumnView> source_columns,
-                                    const std::span<const veq::ColumnView> result_columns) {
+    auto verifyPointerEquality = [](veq::BatchView source_columns,
+                                    veq::BatchView result_columns,
+                                    std::size_t offset = 0) {
         ASSERT_GT(source_columns.size(), 0);
         ASSERT_GT(result_columns.size(), 0);
         for (std::size_t i{}; i < source_columns.size() && i < result_columns.size(); ++i) {
-            ASSERT_EQ(source_columns[i].data, result_columns[i].data);
+            ASSERT_EQ(source_columns[i].data() + offset, result_columns[i].data());
         }
     };
 
     std::size_t i{};
-    while (s0_.hasNextBatch()) {
-        const veq::ColumnBatch batch{ s0_.nextBatch() };
-        verifyPointerEquality(column_views_, batch.columns);
+    std::size_t start_row{};
+    veq::OperatorResult result{};
+
+    do {
+        result = s0_.fetchData();
+        const veq::BatchView batch_view{ s0_.getColumnViews() };
+
+        ASSERT_FALSE(batch_view.empty());
+        verifyPointerEquality(column_views_, batch_view, start_row);
+
+        // Adapt the scan output to the existing Filter interface.
+        const veq::ColumnBatch batch{
+            column_views_, start_row, batch_view[0].size()
+        };
+
         p0_.setTargetColumns(column_views_);
-        const veq::SelectedBatch selected_batch{ f0_.apply(batch, filter_target_column0_,
-                                                           filter_op0_) };
+
+        const veq::SelectedBatch selected_batch{
+            f0_.apply(batch, filter_target_column0_, filter_op0_)
+        };
+
         verifyPointerEquality(column_views_, selected_batch.columns);
+
         const veq::ProjectedBatch projected_batch{ p0_.apply(selected_batch) };
+
         verifyPointerEquality(column_views_, projected_batch.columns);
+
+        start_row += batch_view[0].size();
         ++i;
-    }
+    } while (result == veq::OperatorResult::HAS_MORE_OUTPUT);
+
     ASSERT_GT(i, 0);
 }
 
@@ -64,6 +87,7 @@ TEST_F(PipelineTest, DeliversExpectedResultFromSmallBatchAndTinyTable) {
           .filter_target_column = filter_target_column0_,
           .filter_op = filter_op0_,
           .materializer_out = materializer }) };
+
     ASSERT_GT(output.batches_run, 0);
     std::vector<std::vector<uint64_t>> columns{ materializer.columns() };
     ASSERT_EQ(columns.size(), 3);
@@ -73,6 +97,7 @@ TEST_F(PipelineTest, DeliversExpectedResultFromSmallBatchAndTinyTable) {
         { 40, 35, 40 },   // age
         { 300, 400, 300 } // occupation_id
     };
+
     std::size_t i{};
     for (std::size_t col_idx{}; col_idx < columns.size(); ++col_idx) {
         ++i;
@@ -97,6 +122,7 @@ TEST_F(PipelineTest, EmptyTableDoesntCrash) {
           .filter_target_column = filter_target_column0_,
           .filter_op = filter_op0_,
           .materializer_out = materializer }) };
+
     ASSERT_EQ(output.batches_run, 0);
     std::vector columns{ materializer.columns() };
     ASSERT_EQ(columns.size(), 0);
@@ -107,13 +133,16 @@ TEST_F(PipelineTest, CountAggregationRunYieldsExpectedResult) {
         { 300, 2 },
         { 400, 1 },
     };
-    veq::test::PipelineRunOutput output{ veq::test::runCountAggregationPipeline<std::greater<>>({
-        .scan = s0_,
-        .filter = f0_,
-        .aggregation = ca0_,
-        .filter_target_column = filter_target_column0_,
-        .filter_op = filter_op0_,
-    }) };
+
+    veq::test::PipelineRunOutput output{
+        veq::test::runCountAggregationPipeline<std::greater<>>({
+            .scan = s0_,
+            .filter = f0_,
+            .aggregation = ca0_,
+            .filter_target_column = filter_target_column0_,
+            .filter_op = filter_op0_,
+        })
+    };
 
     ASSERT_GT(output.batches_run, 0);
 
@@ -121,6 +150,7 @@ TEST_F(PipelineTest, CountAggregationRunYieldsExpectedResult) {
 
     ASSERT_GT(result.keys_.size(), 0);                            // Make sure it actually ran
     ASSERT_EQ(expected_count_result.size(), result.keys_.size()); // Invariant
+
     for (std::size_t i{}; i < result.keys_.size(); ++i) {
         auto key{ result.keys_[i] };
         auto count{ result.counts_[i] };
@@ -134,14 +164,17 @@ TEST_F(PipelineTest, CountAggregationRunYieldsExpectedResult) {
 
 TEST_F(PipelineTest, CountAggregationDoesntCrashWithLargeTable) {
     veq::Table table{ veq::test::buildEvenlyDistributedAgeAndOccupationTable(1 << 16) };
-    veq::Scan scan{ table };
-    veq::test::PipelineRunOutput output{ veq::test::runCountAggregationPipeline<std::greater<>>({
-        .scan = scan,
-        .filter = f0_,
-        .aggregation = ca0_,
-        .filter_target_column = veq::ColumnView{ table.age.data() },
-        .filter_op = filter_op0_,
-    }) };
+    veq::Scan scan{ table, veq::MAX_BATCH_SIZE };
+
+    veq::test::PipelineRunOutput output{
+        veq::test::runCountAggregationPipeline<std::greater<>>({
+            .scan = scan,
+            .filter = f0_,
+            .aggregation = ca0_,
+            .filter_target_column = veq::ColumnView{ table.age },
+            .filter_op = filter_op0_,
+        })
+    };
 
     ASSERT_GT(output.batches_run, 0);
 

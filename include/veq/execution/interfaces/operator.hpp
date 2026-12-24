@@ -10,35 +10,32 @@
 
 namespace veq {
 
-template <typename Compare>
-struct CompareOperation {
-    Compare cmp;
-    std::optional<std::uint64_t> val;
-};
+// template <typename Compare>
+// struct CompareOperation {
+//     Compare cmp;
+//     std::optional<std::uint64_t> val;
+// };
+//
+// template <typename Compare>
+// struct ExecutionContext {
+//     CompareOperation<Compare> cmp_op;
+//     std::vector<ColumnView> target_cols; // To support projection
+//     std::optional<std::size_t> target_col_idx; // For filtering, probing
+// };
 
-template <typename Compare>
-struct ExecutionContext {
-    CompareOperation<Compare> cmp_op;
-    std::vector<ColumnView> target_cols; // To support projection
-    std::optional<std::size_t> target_col_idx; // For filtering, probing
-};
-
-template <typename Compare>
 class Operator {
 public:
-    //Operator(ExecutionContext<Compare>& context); // TODO: look into initializing context in constructor call vs separate method
-    virtual void initializeExecutionContext(ExecutionContext<Compare>& context) = 0;
     virtual OperatorResult execute(const Batch& batch) = 0;
 
-    SelectionView getSelectionView() const;
-    std::span<ColumnView> getColumnViews() const;
+    SelectionView getSelectionView() const { return std::span{ output_selection_ }.first(output_selection_size_); }
+    BatchView getBatchView() const { return std::span{ output_column_views_ }.first(output_column_views_size_); }
 
-    virtual ~Operator() = 0;
+    virtual ~Operator() = default;
 protected:
-    std::array<std::size_t, MAX_BATCH_SIZE> selection_ {};
-    std::size_t selection_size_ {};
+    std::array<std::size_t, MAX_BATCH_SIZE> output_selection_ {};
+    std::size_t output_selection_size_ {};
 
-    std::array<std::span<std::uint64_t>, TABLE_COLUMN_COUNT> column_views_ {};
-    std::size_t column_views_size_ {};
+    std::array<ColumnView, TABLE_COLUMN_COUNT> output_column_views_ {};
+    std::size_t output_column_views_size_ {};
 };
 }

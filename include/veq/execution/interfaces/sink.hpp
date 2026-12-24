@@ -17,7 +17,7 @@ public:
 protected:
     bool finalized { false }; // For checking correct interface usage, results shouldn't be accessed until finalize is called
 
-    std::vector<std::size_t> selection_ {};
+    std::vector<std::size_t> output_selection_ {};
     std::vector<std::span<std::uint64_t>> column_views_ {};
 };
 }
