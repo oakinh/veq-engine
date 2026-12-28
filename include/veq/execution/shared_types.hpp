@@ -9,7 +9,8 @@ using BatchView = std::span<const ColumnView>;
 
 using SelectionView = std::span<const std::size_t>; // Holds LOCAL indices
 struct Batch {
-    std::span<ColumnView> col_views; // View into an operator buffer holding an array of ColumnViews into table data
+    BatchView col_views;
+    //std::span<ColumnView> col_views; // View into an operator buffer holding an array of ColumnViews into table data
     std::optional<SelectionView> selection { std::nullopt };
 };
 

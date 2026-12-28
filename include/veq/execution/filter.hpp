@@ -39,6 +39,8 @@ public:
 
         return OperatorResult::NEED_MORE_INPUT;
     }
+
+
 private:
     FilterOperation<Compare> filter_op_;
     std::size_t target_col_idx_ {};
