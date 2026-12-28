@@ -52,7 +52,7 @@ struct CountAggregationResult {
     Column counts_;
 };
 
-class CountAggregation : public Sink {
+class CountAggregation final : public Sink {
 public:
     explicit CountAggregation(std::size_t key_column_idx)
         : Sink(),
@@ -66,8 +66,9 @@ public:
         return result_;
     }
 
+    void reset();
+
 private:
-    bool finalized { false }; // For checking correct interface usage, results shouldn't be accessed until finalize is called
     std::size_t key_column_idx_ {};
 
     std::vector<std::size_t> output_selection_ {};

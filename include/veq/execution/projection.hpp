@@ -6,7 +6,7 @@
 
 namespace veq {
 
-class Projection : public Operator {
+class Projection final : public Operator {
 public:
     Projection(std::span<std::size_t> retained_column_indices)
         : retained_column_indices_{ retained_column_indices } {}

@@ -24,7 +24,7 @@ public:
         auto operating_selection { selection.value_or(std::views::iota(std::size_t{0}, std::size_t{batch_size})) };
         std::size_t output_idx {};
         for (std::size_t i : operating_selection) {
-            if (compare(column_views[target_col_idx_], value)) {
+            if (compare(column_views[target_col_idx_][i], value)) {
                 output_selection_[output_idx] = i;
                 ++output_idx;
             }

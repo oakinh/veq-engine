@@ -184,4 +184,10 @@ void CountAggregation::finalize() {
     assert(result_.keys_.size() == result_.counts_.size());
     assert(result_.keys_.size() == occupied_count);
 }
+
+void CountAggregation::reset() {
+    hash_table_.reset();
+    result_.keys_.clear();
+    result_.counts_.clear();
+}
 } // namespace veq

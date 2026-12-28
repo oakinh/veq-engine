@@ -14,5 +14,7 @@ public:
     virtual void consume(const Batch& input) = 0;
     virtual void finalize() = 0;
     virtual ~Sink() = default;
+protected:
+    bool finalized { false }; // For checking correct interface usage, results shouldn't be accessed until finalize is called
 };
 }
