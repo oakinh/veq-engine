@@ -27,8 +27,10 @@ class Operator {
 public:
     virtual OperatorResult execute(const Batch& batch) = 0;
 
-    SelectionView getSelectionView() const { return std::span{ output_selection_ }.first(output_selection_size_); }
-    BatchView getBatchView() const { return std::span{ output_column_views_ }.first(output_column_views_size_); }
+    // SelectionView getSelectionView() const;
+    // //SelectionView getSelectionView() const { return std::span{ output_selection_ }.first(output_selection_size_); }
+    // BatchView getBatchView() const { return std::span{ output_column_views_ }.first(output_column_views_size_); }
+    Batch getBatch() const;
 
     virtual ~Operator() = default;
 protected:
@@ -38,4 +40,14 @@ protected:
     std::array<ColumnView, TABLE_COLUMN_COUNT> output_column_views_ {};
     std::size_t output_column_views_size_ {};
 };
+
+
+inline Batch Operator::getBatch() const {
+    return {
+        std::span { output_column_views_ }.first(output_column_views_size_),
+        output_selection_size_ > 0
+        ? std::optional { std::span { output_selection_ }.first(output_selection_size_) }
+        : std::nullopt
+    };
+}
 }
