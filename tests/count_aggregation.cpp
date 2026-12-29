@@ -19,21 +19,24 @@ class CountAggregationTest : public testing::Test {
   protected:
     veq::Table t0_{ veq::test::makeTinyTable() };
 
-    std::vector<veq::ColumnView> column_views_{ veq::ColumnView{ t0_.id.data() },
-                                                veq::ColumnView{ t0_.age.data() },
-                                                veq::ColumnView{ t0_.occupation_id.data() } };
+    std::vector<veq::ColumnView> column_views_{
+        veq::ColumnView{ t0_.id },
+        veq::ColumnView{ t0_.age },
+        veq::ColumnView{ t0_.occupation_id }
+    };
 
     std::vector<std::size_t> selected_indexes{ 0, 1, 2, 3, 5, 6, 7 };
 
-    veq::SelectedBatch sb0_{ .columns = column_views_,
-                             .selection = selected_indexes,
-                             .size = selected_indexes.size() };
+    // veq::SelectedBatch sb0_{ .columns = column_views_,
+    //                          .selection = selected_indexes,
+    //                          .size = selected_indexes.size() };
+    veq::Batch sb0_ { .col_views = column_views_, .selection = selected_indexes };
 
-    veq::Scan scan_{ t0_ };
-    scan_.fetchData();
+    veq::Scan scan_{ t0_, 1024 };
+    auto res { scan_.fetchData() };
     auto cb0_ = scan_.getColumnViews();;
 
-    veq::CountAggregation aggregation{};
+    veq::CountAggregation aggregation0_{ 2 };
 };
 
 class CountHashTableTest : public testing::Test {
@@ -44,93 +47,105 @@ class CountHashTableTest : public testing::Test {
 // CountAggregation Tests
 
 TEST_F(CountAggregationTest, FinalizeCalledBeforeConsumeMaterializesSizeZeroResult) {
-    aggregation.finalize();
-    const veq::CountAggregationResult& result{ aggregation.result() };
+    aggregation0_.finalize();
+    auto [col_views, selection]{ aggregation0_.getResult() };
 
-    ASSERT_EQ(result.keys_.size(), 0);
-    ASSERT_EQ(result.counts_.size(), 0);
+    EXPECT_EQ(col_views.size(), 2);
+    ASSERT_EQ(col_views[0].size(), 0);
+    ASSERT_EQ(col_views[1].size(), 0);
 }
 
 TEST_F(CountAggregationTest, FinalizeIsIdempotent) {
-    aggregation.reset();
-    aggregation.consume(sb0_, 2);
-    aggregation.consume(cb0_, 2);
-    aggregation.finalize();
-    const auto& first_res{ aggregation.result() };
-    ASSERT_EQ(first_res.keys_.size(), first_res.counts_.size());
-    std::size_t first_finalize_size{ first_res.keys_.size() };
+    aggregation0_.reset();
+    aggregation0_.consume(sb0_);
+    aggregation0_.consume(cb0_);
+    aggregation0_.finalize();
+    const auto first_res{ aggregation0_.getResult() };
 
-    aggregation.finalize();
+    EXPECT_EQ(first_res.col_views.size(), 2);
+    ASSERT_EQ(first_res.col_views[0].size(), first_res.col_views[1].size());
+    std::size_t first_finalize_size{ first_res.col_views[0].size() };
 
-    const auto& second_res{ aggregation.result() };
+    aggregation0_.finalize();
 
-    ASSERT_EQ(first_finalize_size, second_res.keys_.size());
-    ASSERT_EQ(first_finalize_size, second_res.counts_.size());
+    const auto second_res{ aggregation0_.getResult() };
+
+    EXPECT_EQ(second_res.col_views.size(), 2);
+    ASSERT_EQ(first_finalize_size, second_res.col_views[0].size());
+    ASSERT_EQ(first_finalize_size, second_res.col_views[1].size());
 }
 
 TEST_F(CountAggregationTest, NoDuplicateKeys) {
-    aggregation.consume(sb0_, 2);
-    aggregation.consume(cb0_, 2);
-    aggregation.finalize();
+    aggregation0_.consume(sb0_);
+    aggregation0_.consume(cb0_);
+    aggregation0_.finalize();
 
     std::unordered_map<std::uint64_t, std::uint64_t> seen_key_tracker{};
 
-    const veq::CountAggregationResult& result{ aggregation.result() };
+    const auto result{ aggregation0_.getResult() };
+    EXPECT_EQ(result.col_views.size(), 2);
 
-    for (std::size_t i{}; i < result.keys_.size(); ++i) {
-        auto key{ result.keys_[i] };
+    for (std::size_t i{}; i < result.col_views[0].size(); ++i) {
+        auto key{ result.col_views[0][i] };
         ASSERT_EQ(seen_key_tracker.find(key), seen_key_tracker.end());
-        seen_key_tracker.emplace(key, result.counts_[i]);
+        seen_key_tracker.emplace(key, result.col_views[1][i]);
     }
 }
 
 TEST_F(CountAggregationTest, CorrectConsumeUsageDoesntThrow) {
-    EXPECT_NO_THROW(aggregation.consume(sb0_, 2));
+    EXPECT_NO_THROW(aggregation0_.consume(sb0_));
 }
 
 TEST_F(CountAggregationTest, CorrectlySumsFromSelectedBatch) {
-    aggregation.consume(sb0_, 2);
-    aggregation.finalize();
-    const veq::CountAggregationResult& result{ aggregation.result() };
+    aggregation0_.consume(sb0_);
+    aggregation0_.finalize();
+    const auto result{ aggregation0_.getResult() };
 
-    ASSERT_EQ(result.keys_.size(), result.counts_.size());
+    EXPECT_EQ(result.col_views.size(), 2);
+    auto keys { result.col_views[0] };
+    auto counts { result.col_views[1] };
+    ASSERT_EQ(keys.size(), counts.size());
 
     std::unordered_map<std::uint64_t, std::uint64_t> expected_output = {
         { 100, 3 }, { 200, 1 }, { 300, 2 }, { 400, 1 }
     };
 
-    ASSERT_EQ(expected_output.size(), result.keys_.size());
+    ASSERT_EQ(expected_output.size(), keys.size());
 
-    for (std::size_t i{}; i < result.keys_.size(); ++i) {
+    for (std::size_t i{}; i < keys.size(); ++i) {
 
-        const auto& expected_count{ expected_output.find(result.keys_[i]) };
+        const auto& expected_count{ expected_output.find(keys[i]) };
         if (expected_count == expected_output.end())
             GTEST_FAIL();
 
-        ASSERT_EQ(expected_count->second, result.counts_[i]);
+        ASSERT_EQ(expected_count->second, counts[i]);
     }
 }
 
 TEST_F(CountAggregationTest, CorrectlySumsFromColumnBatch) {
-    aggregation.consume(cb0_, 2);
-    aggregation.finalize();
-    const veq::CountAggregationResult& result{ aggregation.result() };
+    aggregation0_.consume(cb0_, 2);
+    aggregation0_.finalize();
+    const auto result{ aggregation0_.getResult() };
 
-    ASSERT_EQ(result.keys_.size(), result.counts_.size());
+    EXPECT_EQ(result.col_views.size(), 2);
+    auto keys { result.col_views[0] };
+    auto counts { result.col_views[1] };
+
+    ASSERT_EQ(keys.size(), counts.size());
 
     std::unordered_map<std::uint64_t, std::uint64_t> expected_output = {
         { 100, 4 }, { 200, 3 }, { 300, 2 }, { 400, 1 }
     };
 
-    ASSERT_EQ(expected_output.size(), result.keys_.size());
+    ASSERT_EQ(expected_output.size(), keys.size());
 
-    for (std::size_t i{}; i < result.keys_.size(); ++i) {
+    for (std::size_t i{}; i < keys.size(); ++i) {
 
-        const auto& expected_count{ expected_output.find(result.keys_[i]) };
+        const auto& expected_count{ expected_output.find(keys[i]) };
         if (expected_count == expected_output.end())
             GTEST_FAIL();
 
-        ASSERT_EQ(expected_count->second, result.counts_[i]);
+        ASSERT_EQ(expected_count->second, counts[i]);
     }
 }
 
@@ -214,27 +229,30 @@ TEST_F(CountAggregationTest, CountsAcrossManyBatchesIsCorrect) {
     std::size_t cardinality{ 16 };
 
     veq::Table table{ veq::bench::buildVariableCardinalityOccupationTable(row_count, cardinality) };
-    veq::Scan scan{ table };
+    veq::Scan scan{ table, 1024 };
 
-    std::vector<veq::ColumnBatch> batches{ veq::bench::buildColumnBatches(scan) };
+    auto batches{ veq::bench::buildBatches(scan) };
 
     std::size_t rows_consumed{};
     for (const auto& batch : batches) {
-        rows_consumed += batch.size;
-        aggregation.consume(batch, static_cast<std::size_t>(veq::ColumnName::OCCUPATION_ID));
+        rows_consumed += batch.col_views.size();
+        aggregation0_.consume(batch);
     }
     ASSERT_EQ(rows_consumed, row_count);
 
-    aggregation.finalize();
-    const auto& result{ aggregation.result() };
+    aggregation0_.finalize();
+
+    auto col_views = aggregation0_.getResult().col_views;
+    auto keys { col_views[0] };
+    auto counts { col_views[1] };
 
     std::uint64_t total{};
-    for (auto count : result.counts_) {
+    for (auto count : counts) {
         total += count;
     }
 
     ASSERT_EQ(row_count, total);
-    ASSERT_EQ(std::min(row_count, cardinality), result.keys_.size());
+    ASSERT_EQ(std::min(row_count, cardinality), keys.size());
 }
 
 // TEST(CountHashTableTest, HappyPath) {

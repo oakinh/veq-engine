@@ -18,8 +18,9 @@ namespace veq {
 // }
 
 OperatorResult Scan::fetchData() {
-    const std::size_t size { std::min(table_.id.size() - next_to_scan_idx_, batch_size_) };
-    column_views_size_ = size;
+    const std::int64_t size { std::min(static_cast<std::int64_t>(table_.id.size()) - next_to_scan_idx_, batch_size_) };
+    if (size <= 0 ) return OperatorResult::FINISHED;
+    //column_views_size_ = size;
 
     std::size_t new_start_row = next_to_scan_idx_;
     next_to_scan_idx_ += size;
@@ -30,6 +31,13 @@ OperatorResult Scan::fetchData() {
     return batch_size_ + new_start_row < table_.id.size()
         ? OperatorResult::HAS_MORE_OUTPUT
         : OperatorResult::FINISHED;
+}
+
+Batch Scan::getBatch() const {
+    return {
+        .col_views = std::span { column_views_ }.first(column_views_size_),
+        .selection = std::nullopt
+    };
 }
 
 BatchView Scan::getColumnViews() const {

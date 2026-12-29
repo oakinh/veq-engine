@@ -2,11 +2,15 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 #include <stdexcept>
+#include <optional>
 
 #include <veq/storage/column.hpp>
+#include <veq/execution/shared_types.hpp>
 #include <veq/execution/interfaces/sink.hpp>
+
 
 
 namespace veq {
@@ -47,32 +51,38 @@ class CountHashTable {
     bool exceedsLoadFactor() const;
 };
 
-struct CountAggregationResult {
-    Column keys_;
-    Column counts_;
-};
 
 class CountAggregation final : public Sink {
 public:
     explicit CountAggregation(std::size_t key_column_idx)
         : Sink(),
-        key_column_idx_{ key_column_idx } {}
+        key_column_idx_{ key_column_idx } {
+        output_column_views_size_ = 2;
+    }
 
     void consume(const Batch& input) override;
     void finalize() override;
 
-    const CountAggregationResult& getResult() {
-        if (!finalized) throw new std::logic_error("Cannot retrieve results before finalize() has been called");
-        return result_;
+    Batch getResult() {
+        if (!finalized_) throw new std::logic_error("Cannot retrieve results before finalize() has been called");
+        output_column_views_[0] = std::span { result_.keys_ };
+        output_column_views_[1] = std::span { result_.counts_ };
+
+        return {
+            .col_views = std::span { output_column_views_ }.first(output_column_views_size_),
+            .selection = std::nullopt
+        };
     }
 
     void reset();
 
 private:
-    std::size_t key_column_idx_ {};
+    struct CountAggregationResult {
+        Column keys_;
+        Column counts_;
+    };
 
-    std::vector<std::size_t> output_selection_ {};
-    std::vector<std::span<std::uint64_t>> output_column_views_ {};
+    std::size_t key_column_idx_ {};
 
     CountAggregationResult result_ {};
     CountHashTable hash_table_ {};

@@ -18,7 +18,7 @@ static void BM_ProjectAndMaterialize(benchmark::State& state) {
     // view...
     // ...into a std::vector reusable buffer held by the Filter operator
     std::vector<OwnedSelectedBatch> owned_selected_batches{ buildOwnedSelectedBatches(
-        buildColumnBatches(scan), ColumnView{ table.age.data() },
+        buildBatches(scan), ColumnView{ table.age.data() },
         FilterOperation(std::greater{}, compare_value)) };
 
     std::vector<SelectedBatch> selected_batches{ convertOwnedSelectedBatches(

@@ -12,7 +12,7 @@ static void BM_CountAggregationFixedCardinality(benchmark::State& state) {
 
     Table table{ buildVariableCardinalityOccupationTable(row_count, cardinality) };
     Scan scan{ table };
-    std::vector<ColumnBatch> batches{ buildColumnBatches(scan) };
+    std::vector<ColumnBatch> batches{ buildBatches(scan) };
 
     CountAggregation aggregation{};
 

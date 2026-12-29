@@ -12,7 +12,7 @@ static void BM_FilterAge(benchmark::State& state) {
 
     Table table{ buildEvenlyDistributedAgeTable(row_count) };
     Scan scan{ table };
-    std::vector<ColumnBatch> batches{ buildColumnBatches(scan) };
+    std::vector<ColumnBatch> batches{ buildBatches(scan) };
 
     FilterOperation<std::greater<>> filter_op{ std::greater{}, compare_value };
     ColumnView target_column{ table.age.data() };

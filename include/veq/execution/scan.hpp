@@ -12,9 +12,12 @@ public:
     Scan(const Table& table, std::size_t batch_size)
     : Source{ batch_size },
     table_{ table },
-    columns_in_table_{ table.id, table.age, table.occupation_id }{}
+    columns_in_table_{ table.id, table.age, table.occupation_id } {
+        column_views_size_ = TABLE_COLUMN_COUNT;
+    }
 
     OperatorResult fetchData() override;
+    Batch getBatch() const override;
     BatchView getColumnViews() const override;
 
 private:

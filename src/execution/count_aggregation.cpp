@@ -165,7 +165,7 @@ void CountAggregation::consume(const Batch& input) {
 }
 
 void CountAggregation::finalize() {
-    finalized = true;
+    finalized_ = true;
     const auto& buckets{ hash_table_.getBuckets() };
     std::size_t occupied_count{ hash_table_.getOccupiedCount() };
 
@@ -183,6 +183,9 @@ void CountAggregation::finalize() {
     }
     assert(result_.keys_.size() == result_.counts_.size());
     assert(result_.keys_.size() == occupied_count);
+
+    output_column_views_[0] = std::span { result_.keys_ };
+    output_column_views_[1] = std::span { result_.counts_ };
 }
 
 void CountAggregation::reset() {

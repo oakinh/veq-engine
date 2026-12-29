@@ -5,11 +5,11 @@
 #include <veq/storage/batch.hpp>
 
 namespace veq::bench {
-inline std::vector<ColumnBatch> buildColumnBatches(Scan& scan) {
-    std::vector<ColumnBatch> batches{};
+inline std::vector<Batch> buildBatches(Scan& scan) {
+    std::vector<Batch> batches {};
 
-    while (scan.hasNextBatch()) {
-        batches.push_back(scan.nextBatch());
+    while (scan.fetchData() == OperatorResult::HAS_MORE_OUTPUT) {
+        batches.push_back(scan.getBatch());
     }
 
     return batches;

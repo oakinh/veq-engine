@@ -80,7 +80,9 @@ class HashJoinTest : public testing::Test {
         auto build_cols{ veq::test::getTableCols(build) };
         auto probe_cols{ veq::test::getTableCols(probe) };
 
-        veq::HashJoin hash_join{ build_cols, probe_cols, build_col_join_idx, probe_col_join_idx };
+        //veq::HashJoin hash_join{ build_cols, probe_cols, build_col_join_idx, probe_col_join_idx };
+        veq::HashJoin hash_join{ build_cols, build_col_join_idx, probe_col_join_idx };
+
 
         std::vector<std::size_t> build_indices{
             build_selection.has_value() ? build_selection.value()
@@ -89,7 +91,7 @@ class HashJoinTest : public testing::Test {
         };
 
         // Build phase
-        hash_join.build(build_indices);
+        hash_join.consume({ .col_views = build_cols, .selection = build_indices });
 
 #ifndef NDEBUG
         ASSERT_EQ(build_indices.size(), hash_join.getHashTableRecordIdCount());

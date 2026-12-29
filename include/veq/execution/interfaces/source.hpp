@@ -25,6 +25,7 @@ public:
     //virtual void initializeSourceContext(SourceContext& context) = 0;
     virtual OperatorResult fetchData() = 0; // Does the actual scanning
     virtual BatchView getColumnViews() const = 0;
+    virtual Batch getBatch() const = 0;
     virtual ~Source() = default;
 protected:
     std::size_t next_to_scan_idx_ {};

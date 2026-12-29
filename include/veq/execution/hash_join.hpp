@@ -22,13 +22,13 @@ Options:
 namespace veq {
 class HashJoin final : public Sink, public Operator {
 public:
-    HashJoin(std::span<const ColumnView> build_cols,
+    HashJoin(std::size_t build_col_count,
         std::size_t build_col_join_idx,
         std::size_t probe_col_join_idx,
         std::size_t batch_size = 1024,
         std::size_t table_build_id_idx = 0,
         std::size_t table_probe_id_idx = 0)
-        : build_col_buffer_size_(build_cols.size()),
+        : build_col_buffer_size_(build_col_count),
             build_col_join_idx_(build_col_join_idx),
             probe_col_join_idx_(probe_col_join_idx),
             batch_size_{ batch_size },
@@ -37,15 +37,13 @@ public:
             {
         assert(build_col_join_idx < build_col_buffer_size_);
         assert(probe_col_join_idx < TABLE_COLUMN_COUNT);
-
-        std::ranges::copy(build_cols, build_columns_buffer_.begin());
     }
 
     using Key = std::uint64_t;
     using RecordId = std::size_t;
 
     void consume(const Batch& input) override;
-    void finalize() override { finalized = true; }
+    void finalize() override { finalized_ = true; }
 
     OperatorResult execute(const Batch& batch) override;
 
@@ -54,15 +52,12 @@ public:
         return std::span{ build_columns_buffer_ }.first(build_col_buffer_size_);
     }
 
-    std::span<const ColumnView> getProbeColumns() {
-        return std::span{ probe_columns_buffer_ }.first(probe_col_buffer_size_);
-    }
-
 #ifndef NDEBUG
     std::size_t getHashTableRecordIdCount();
 #endif
 
 private:
+    using Operator::output_column_views_;
     std::unordered_map<Key, std::vector<RecordId>> hash_table_{};
     std::size_t batch_size_ { 1024 };
 
