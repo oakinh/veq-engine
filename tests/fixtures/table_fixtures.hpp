@@ -4,10 +4,12 @@
 #include <span>
 #include <veq/storage/table/table.hpp>
 
+#include <veq/execution/shared_types.hpp>
+
 namespace veq::test {
 inline std::vector<veq::ColumnView> getTableCols(const veq::Table& table) {
-    return { { veq::ColumnView{ table.id.data() }, veq::ColumnView{ table.age.data() },
-               veq::ColumnView{ table.occupation_id.data() } } };
+    return { { veq::ColumnView{ table.id }, veq::ColumnView{ table.age },
+               veq::ColumnView{ table.occupation_id } } };
 }
 
 inline Table makeTinyTable(const std::optional<int> variant = std::nullopt) {
@@ -70,14 +72,16 @@ using RowPair = std::pair<std::size_t, std::size_t>;
 
 inline std::vector<RowPair> referenceInnerJoin(const ColumnView build_keys,
                                                const ColumnView probe_keys,
+                                               const ColumnView build_ids,
+                                               const ColumnView probe_ids,
                                                std::span<const std::size_t> build_selection,
                                                std::span<const std::size_t> probe_selection) {
     std::vector<RowPair> results{};
 
     for (const auto& probe_idx : probe_selection) {
         for (const auto& build_idx : build_selection) {
-            if (build_keys.data[build_idx] == probe_keys.data[probe_idx]) {
-                results.emplace_back(build_idx, probe_idx);
+            if (build_keys[build_idx] == probe_keys[probe_idx]) {
+                results.emplace_back(build_ids[build_idx], probe_ids[probe_idx]);
             }
         }
     }
